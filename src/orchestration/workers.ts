@@ -410,13 +410,13 @@ export async function finish(dir:string,name:string,a:Fields) {
   if (!result.s) return result
   const {s,record}=result
   try {
-    await runChecks(dir,s,record,(argv,cwd,log)=>execute(argv,cwd,log,a.timeout,(pid,guard)=>{
+    await runChecks(dir,s,record,(argv,cwd,log,env)=>execute(argv,cwd,log,a.timeout,(pid,guard)=>{
       edit(dir,current=>{
         const checking=task(current,name).checking
         need(checking?.id===record.id,'Verification changed')
         Object.assign(checking,{pid,guard})
       })
-    },{...process.env,FLEET_ROLE:'review',FLEET_NAME:s.name,FLEET_TURN:record.id}))
+    },env))
     record.state='pass'
   } catch(e) {if (!(e instanceof Error)) throw e;record.state='fail';record.error=e.message}
   const receipt=edit(dir,current=>{

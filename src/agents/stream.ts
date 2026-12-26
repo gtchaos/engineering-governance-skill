@@ -2,6 +2,8 @@ import type {Fields,ImageFile,Installed} from '../types.ts'
 
 /** What tells Fleet that a command comes from an agent's turn, and from which one. */
 export const turnEnv=['FLEET_ROLE','FLEET_TURN','FLEET_NAME'] as const
+/** The environment for a process that is not an agent's turn: everything except what identifies one. */
+export const cleanEnv=()=>Object.fromEntries(Object.entries(process.env).filter(([k])=>!(turnEnv as readonly string[]).includes(k)))
 
 export type LiveOptions={old?:string,auto:boolean,token:string,signal?:AbortSignal}
 export type OpenLive=(agent:Installed,cwd:string,env:NodeJS.ProcessEnv,opts:LiveOptions)=>Promise<LiveSession>

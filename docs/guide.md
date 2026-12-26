@@ -180,7 +180,7 @@ If the process died but still appears active, run `fleet recover backend` to rec
 
 ## Open a pull request
 
-Ask the leader to integrate the changes, run the required checks and request independent review. In the repository, run `fleet gate` to see whether the current commit passed. If it fails, resolve the reported issue before publishing.
+Each developer tests its own change in its own worktree. Delivery does not rely on that report. Ask the leader to integrate the changes, run the required checks and request independent review. In the repository, run `fleet gate` to see whether the current commit passed. If it fails, resolve the reported issue before publishing.
 
 With an authenticated GitHub CLI and a dedicated branch on the target repository's `origin`, run `fleet pr create --draft` to push the verified commit and open a draft PR. Use `fleet pr checks` to inspect CI. You decide when to merge.
 

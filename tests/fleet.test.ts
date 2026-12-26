@@ -405,21 +405,61 @@ test('status says why a task needs a person, and a Run that may publish does not
   assert.equal(publicationHint({...s,autoPublish:'draft'},'h'),undefined)
 })
 
-test('standard teams add one verifier after implementation and respect a supplied verifier',t=>{
+test('a plan has a verifier only when it names one, and the developer is told what delivery will run',t=>{
   const r=repo(t)
-  assert.deepEqual(r.init({complexity:'standard'}).tasks,['api','tests'])
-  assert.match(r.fail('claim','tests').message,/Dependencies/)
-  const verifier=r.call('history').tasks[1]
-  assert.equal(verifier.type,'verify')
-  assert.deepEqual(verifier.paths,[])
-  assert.deepEqual(verifier.after,['api'])
+  // The developer tests its own work. Whatever the complexity, Fleet adds no task of its own.
+  assert.deepEqual(r.init({complexity:'standard',setup:{deps:['npm','ci']}}).tasks,['api'])
+  const {brief}=r.call('claim','api')
+  const assignment=JSON.parse(brief.prompt.split('Assignment data: ')[1].split('\n')[0])
+  assert.deepEqual(assignment.setup,{deps:['npm','ci']})
+  assert.deepEqual(Object.keys(assignment.checks),['unit'])
+  assert.match(brief.prompt,/Fleet role: Worker[\s\S]*tests/)
   const other=repo(t)
   assert.deepEqual(other.init({complexity:'standard',tasks:[task(),{...task('qa'),type:'verify',paths:[],after:['api']}]}).tasks,['api','qa'])
+  assert.match(other.fail('claim','qa').message,/Dependencies/)
+  assert.equal(JSON.parse(other.call('claim','api').brief.prompt.split('Assignment data: ')[1].split('\n')[0]).setup,undefined)
+})
+
+test('pinned commands prepare the audit checkout, run without Fleet identity and leave nothing behind',t=>{
+  const r=repo(t)
+  fs.appendFileSync(path.join(r.cwd,'.git/info/exclude'),'deps/\n')
+  const node=(code:string)=>[process.execPath,'-e',code]
+  const plan={
+    setup:{deps:node("require('fs').mkdirSync('deps');require('fs').writeFileSync('deps/ready','')")},
+    checks:{
+      // Passes only in the checkout the setup prepared, and only as the project's own program.
+      unit:node("require('fs').readFileSync('deps/ready');process.exit(['FLEET_ROLE','FLEET_TURN','FLEET_NAME'].some(k=>process.env[k])?1:0)")}}
+  r.init(plan)
+  const head=r.develop()
+  const passed=r.call('audit','--review',r.review(head))
+  assert.equal(passed.state,'pass')
+  assert.deepEqual(passed.setup.map((c:Record<string,unknown>)=>[c.name,c.state]),[['deps','passed']])
+  // Installed dependencies are ignored files. They go with the checkout, which was Fleet's own.
+  assert.equal(passed.cleaned,true)
+  assert.equal(fs.existsSync(passed.worktree),false)
+  const broken=repo(t)
+  broken.init({setup:{deps:node('process.exit(3)')}})
+  const failed=broken.fail('audit','--review',broken.review(broken.develop()))
+  assert.match(failed.error,/Failed setup: deps/)
+  assert.equal(failed.checks.length,0)
+  // Preparing a checkout may not touch the code under test.
+  const edited=repo(t)
+  edited.init({setup:{deps:node("require('fs').writeFileSync('README','changed')")}})
+  assert.match(edited.fail('audit','--review',edited.review(edited.develop())).error,/Audit checkout changed after deps/)
+  // What the base policy names stands as written.
+  const pinned=repo(t)
+  fs.writeFileSync(path.join(pinned.cwd,'.coding-fleet.json'),JSON.stringify({version:1,setup:{deps:['npm','ci']}}))
+  const base=pinned.commit(pinned.cwd)
+  assert.match(pinned.invoke('init',pinned.file({name:'demo',base,branch:'integration',tasks:[task()],checks:{unit:['true']},reviewer:native,
+    setup:{deps:['npm','install']}}),'--json').stdout,/Changed setup command/)
+  pinned.init({base})
+  assert.deepEqual(pinned.call('history').setup,{deps:['npm','ci']})
 })
 
 test('design findings block assignment, revision binds a new brief and code review remains separate',t=>{
   const r=repo(t)
-  const plan={design:'Change API shape after checking consumers',complexity:'complex'}
+  const plan={design:'Change API shape after checking consumers',complexity:'complex',
+    tasks:[task(),{...task('tests'),type:'verify',paths:[],after:['api']}]}
   assert.equal(r.init(plan).next,'fleet audit --design')
   assert.equal(r.call('status').progress.nextAction,'design_review_required')
   assert.deepEqual(r.call('status','--ready').tasks,[])
@@ -439,9 +479,13 @@ test('design findings block assignment, revision binds a new brief and code revi
   const {brief}=r.call('claim','tests')
   assert.match(brief.prompt,/check rollback/)
   r.call('bind','tests','--brief',brief.id,'--session','tester')
-  r.call('finish','tests','--session','tester')
+  const verified=r.call('finish','tests','--session','tester')
   assert.match(r.fail('gate').message,/code review/)
-  assert.equal(r.call('audit','--review',r.review(head)).state,'pass')
+  // The verifier's checks ran on this very commit, so the audit does not run them again.
+  const audited=r.call('audit','--review',r.review(head))
+  assert.equal(audited.state,'pass')
+  assert.equal(audited.checksFrom,verified.id)
+  assert.deepEqual(audited.checks,verified.checks)
   assert.equal(r.call('gate').state,'pass')
 })
 

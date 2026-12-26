@@ -255,7 +255,9 @@ export function guidance(s:Fleet,t:Task) {
     .map(m=>({question:m.question,answer:m.body}))
   const from=t.transfer?.from, prior=t.transfer && t.runs.find(r=>r.id===from)
   const previous=prior && {vendor:prior.agent?.vendor,failure:prior.failure,changed:prior.changed}
-  return {type:t.type,design:s.design,suggestedSkills:t.skills?.length?t.skills:undefined,previous,findings:t.findings,decisions:decisions.length?decisions:undefined}
+  // The developer prepares its checkout and tests its own work with the commands delivery will run on the final commit.
+  const commands={setup:s.setup && Object.keys(s.setup).length?s.setup:undefined,checks:s.checks}
+  return {type:t.type,design:s.design,...commands,suggestedSkills:t.skills?.length?t.skills:undefined,previous,findings:t.findings,decisions:decisions.length?decisions:undefined}
 }
 
 // An agent asked before acting. Only a human may answer, and only with a choice the agent offered.

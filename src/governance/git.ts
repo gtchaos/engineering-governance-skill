@@ -56,7 +56,7 @@ export function policy(repo:string,base:string) {
   const oid = /^100(?:644|755) blob ([a-f0-9]+)\t/.exec(listing)?.[1]
   need(oid && Number(git(repo,'cat-file','-s',oid)) <= 65536,'Invalid base policy file')
   const data = JSON.parse(git(repo,'cat-file','blob',oid))
-  need(data?.version === 1 && Object.keys(data).every(k=> k==='version' || (k==='checks' && validChecks(data[k])) ||
+  need(data?.version === 1 && Object.keys(data).every(k=> k==='version' || (['checks','setup'].includes(k) && validChecks(data[k])) ||
     (['protected_paths','review_paths','required_checks'].includes(k) && Array.isArray(data[k])
     && data[k].every(text) && unique(data[k]).length===data[k].length)), 'Invalid base policy')
   return data
@@ -76,6 +76,16 @@ export function pinnedChecks(repo:string,base:string,checks:Checks={}) {
     'Missing or changed required check command in base policy or plan')
   need(Object.keys(checks).length || Object.keys(pinned).length,'Pin at least one check')
   return {...checks,...pinned}
+}
+
+/** Commands that prepare a fresh checkout before anything runs in it, such as installing dependencies.
+ *  A plan may add its own. What the base policy names stands as written. */
+export function pinnedSetup(repo:string,base:string,setup:Checks={}) {
+  const pinned:Checks=policy(repo,base).setup??{}
+  need(validChecks(setup),'Pin setup commands as named argv arrays')
+  need(Object.entries(pinned).every(([k,v])=>!Object.hasOwn(setup,k) || JSON.stringify(setup[k])===JSON.stringify(v)),
+    'Changed setup command in base policy or plan')
+  return {...setup,...pinned}
 }
 
 // Inspect each parent of merges, including commits whose changes were later undone.

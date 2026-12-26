@@ -34,17 +34,28 @@ Read repository instructions and choose a trusted base SHA, check programs and d
   "branch": "feature/pagination",
   "base": "<trusted SHA>",
   "limit": 3,
+  "setup": {"dependencies": ["npm", "ci", "--ignore-scripts"]},
   "checks": {"unit": ["node", "--test"]},
   "tasks": [
-    {"id":"api","goal":"Implement cursor parsing","paths":["src/api"],"agent":{"tool":"native","provider":"openai"}},
-    {"id":"tests","goal":"Exercise boundary cases","paths":["tests/api"],"agent":{"tool":"claude","effort":"medium"}}
+    {"id":"api","goal":"Implement cursor parsing with its tests","paths":["src/api","tests/api"],"agent":{"tool":"native","provider":"openai"}},
+    {"id":"ui","goal":"Show the next-page control with its tests","paths":["src/ui","tests/ui"],"agent":{"tool":"claude","effort":"medium"}}
   ],
   "reviewer": {"tool":"gemini"},
   "alternates": [{"tool":"codex","effort":"high"}]
 }
 ```
 
-Use `"type":"verify"` for a read-only verification task. Schedule it after its prerequisites. Finish runs the pinned checks against its unchanged base. No commit or merge is needed. Verify paths grant no write scope. For verification_failed retry finish only for transient failures or repair within integrated implementation scopes, integrate and reclaim the requeued verifier. Use literal paths for implementation tasks. Put dependencies before dependents and add `"after":["api"]` if earlier code must be integrated first. Serialize shared resources with matching `contracts` and dependencies. Use `fleet init /path/to/plan.json`. List only authorized fallback routes. Route choices:
+Give each developer the code and the tests of its change, in one task and one worktree. A developer prepares its checkout, tests its own work and fixes what fails. Independent review and the pinned checks on the final commit are always required, and a worker's report of passing tests never replaces them. Add a dedicated verifier only when the work calls for one.
+
+| Work | Developer tests its own change | Dedicated verify task | Independent review |
+| --- | --- | --- | --- |
+| Small fix or ordinary feature | Yes | No | Yes |
+| Several tasks that must work together | Yes | When integration is the risk | Yes |
+| Performance, stress or other special testing | Yes | Yes | Yes |
+
+Pin `setup` for commands that prepare a fresh checkout, such as installing dependencies. Fleet runs them in the checkout it creates for the pinned checks and shows them to each developer with the checks. Setup may only write ignored files. Pinned commands run as the project's own programs, without the Run's agent identity.
+
+Use `"type":"verify"` for a read-only verification task. Schedule it after its prerequisites. When its checks pass on the commit under audit, the audit uses those results and does not run the checks again. Finish runs the pinned checks against its unchanged base. No commit or merge is needed. Verify paths grant no write scope. For verification_failed retry finish only for transient failures or repair within integrated implementation scopes, integrate and reclaim the requeued verifier. Use literal paths for implementation tasks. Put dependencies before dependents and add `"after":["api"]` if earlier code must be integrated first. Serialize shared resources with matching `contracts` and dependencies. Use `fleet init /path/to/plan.json`. List only authorized fallback routes. Route choices:
 
 - `{"tool":"native","provider":"openai"}` means the current host delegates. Specify its actual vendor.
 - `codex`, `claude`, `gemini` and `agy` identify direct tools. Set optional `model` and supported `effort`. Gemini CLI has no separate effort flag here. An explicit Gemini model is required for agy.
@@ -56,7 +67,7 @@ Use `fleet status --json` to choose ready work. Start each selected external tas
 
 A managed worker can use `fleet send leader --note "Running checks"` at milestones. Notes never trigger a wake. Use an actual question for decisions.
 
-For a claimed external task run `fleet dispatch tests --wait` through an asynchronous host shell. It waits for that attempt only. Set `--timeout 900` as appropriate (1–3600 seconds). Evaluate newly ready work after each meaningful change. A claim is a reservation. Native session activity comes from the host.
+For a claimed external task run `fleet dispatch ui --wait` through an asynchronous host shell. It waits for that attempt only. Set `--timeout 900` as appropriate (1–3600 seconds). Evaluate newly ready work after each meaningful change. A claim is a reservation. Native session activity comes from the host.
 
 ### Show task progress
 
@@ -65,10 +76,10 @@ After dispatch, every meaningful progress update, status request and final summa
 ### Resume first
 
 - A running task has one owner. Communicate with a native session through its original host. For an explicit single-task request, leave other tasks alone and attempt the original session once. If unavailable, report it and stop.
-- Check `fleet status tests`, `fleet diff tests`, untracked contents and private logs. For an abandoned CLI receipt, verify the controller and its process group have exited before `fleet recover tests`. Use `fleet recover review` for an abandoned audit. Never delete live locks. If the write lock persists after a crash, inspect the owner PID in the private writing symlink and all live processes before manual intervention.
-- For transient failure request one exact retry with `fleet resume tests --session ID`. Use `--verify-only` for completed but interrupted output or `fleet dispatch TASK --verify-only` after a handoff with finished edits. Confirm recovery only with matching observed session evidence. Stop on mismatch or missing observations. A user may explicitly run `fleet resume leader` for one failed or interrupted turn with verified identity. Never resume the globally latest conversation.
-- Try one exact resume first when identity is confirmed. For quota_exhausted transfer the existing work to another authorized route. For login_required pause the affected assignment until the user signs in locally and resumes it. Never switch or retry automatically. For other exceptions require a human --reason. On an unusable session, inspect the complete diff and authorize the next vendor before transferring any code. Example: `fleet handoff tests --agent codex --effort high --summary "Parser complete. Verify empty cursor."` Use a route already pinned in the plan. For native transfer confirm the original session stopped and add `--native-stopped --session REF`. Run or bind the replacement in the returned worktree. Prior worktrees are retained. A modified verification attempt transfers only its pre-verification tree. Use --reviewer TOOL for an atomic reviewer swap or fleet handoff review --agent TOOL --summary TEXT to replace a failed reviewer. Preserve cross-vendor coverage and repeat audit. Up to four attempts per task including replacements. Never evade limits with a fresh fleet.
-- Check the result, run relevant tests and preserve failure evidence. For successful external work use `fleet finish tests`. It commits exactly what the worker left and brings the accepted commit into the dedicated branch. A native worker commits its own scoped changes, then use `fleet finish api --session REF`. Do not run `git commit` or `git merge` for worker output yourself. When finish returns `integrated: false`, merge that branch with normal Git commands, preserving ancestry, and resolve the conflict explicitly. Never force-clean worktrees.
+- Check `fleet status ui`, `fleet diff ui`, untracked contents and private logs. For an abandoned CLI receipt, verify the controller and its process group have exited before `fleet recover ui`. Use `fleet recover review` for an abandoned audit. Never delete live locks. If the write lock persists after a crash, inspect the owner PID in the private writing symlink and all live processes before manual intervention.
+- For transient failure request one exact retry with `fleet resume ui --session ID`. Use `--verify-only` for completed but interrupted output or `fleet dispatch TASK --verify-only` after a handoff with finished edits. Confirm recovery only with matching observed session evidence. Stop on mismatch or missing observations. A user may explicitly run `fleet resume leader` for one failed or interrupted turn with verified identity. Never resume the globally latest conversation.
+- Try one exact resume first when identity is confirmed. For quota_exhausted transfer the existing work to another authorized route. For login_required pause the affected assignment until the user signs in locally and resumes it. Never switch or retry automatically. For other exceptions require a human --reason. On an unusable session, inspect the complete diff and authorize the next vendor before transferring any code. Example: `fleet handoff ui --agent codex --effort high --summary "Parser complete. Verify empty cursor."` Use a route already pinned in the plan. For native transfer confirm the original session stopped and add `--native-stopped --session REF`. Run or bind the replacement in the returned worktree. Prior worktrees are retained. A modified verification attempt transfers only its pre-verification tree. Use --reviewer TOOL for an atomic reviewer swap or fleet handoff review --agent TOOL --summary TEXT to replace a failed reviewer. Preserve cross-vendor coverage and repeat audit. Up to four attempts per task including replacements. Never evade limits with a fresh fleet.
+- Check the result, run relevant tests and preserve failure evidence. For successful external work use `fleet finish ui`. It commits exactly what the worker left and brings the accepted commit into the dedicated branch. A native worker commits its own scoped changes, then use `fleet finish api --session REF`. Do not run `git commit` or `git merge` for worker output yourself. When finish returns `integrated: false`, merge that branch with normal Git commands, preserving ancestry, and resolve the conflict explicitly. Never force-clean worktrees.
 
 ## 4. Verify the integrated commit
 

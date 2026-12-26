@@ -8,9 +8,9 @@ import {need,text} from '../governance/git.ts'
 
 import {adapters} from './adapters.ts'
 import {converse} from './acp.ts'
-import {turnEnv} from './stream.ts'
+import {cleanEnv,turnEnv} from './stream.ts'
 import {guard} from './guard.ts'
-export {turnEnv}
+export {cleanEnv,turnEnv}
 export {piArgs} from './pi.ts'
 
 const tools:string[]=Object.keys(adapters)

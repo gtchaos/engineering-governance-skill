@@ -5,7 +5,7 @@ import {onChange} from '../store/store.ts'
 import {quiet} from '../store/rules.ts'
 import {watched} from '../store/presence.ts'
 import {settings,update} from '../store/settings.ts'
-import {cleanEnv} from './leader.ts'
+import {cleanEnv} from '../agents/agents.ts'
 import {address,channels,type Notice} from './channels.ts'
 
 // Tells a person who is not looking at a Run what happened to it. Two tables, each open to new entries:

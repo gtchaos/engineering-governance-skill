@@ -2,7 +2,7 @@ import type {Fields,Task} from '../types.ts'
 import {isDeepStrictEqual} from 'node:util'
 import fs from 'node:fs'
 import path from 'node:path'
-import {git,commit,inside,text,need,unique,pinnedChecks,gitResult} from '../governance/git.ts'
+import {git,commit,inside,text,need,unique,pinnedChecks,pinnedSetup,gitResult} from '../governance/git.ts'
 import {route,capabilities,discover} from '../agents/agents.ts'
 import {id,location,requestIndex,save,edit,read} from './store.ts'
 import {requireProject} from './workspace.ts'
@@ -59,19 +59,8 @@ export function init(repo:string,plan:Fields,vendors:string[]=[],policy:{permiss
   need(plan.complexity===undefined || ['small','standard','complex'].includes(plan.complexity),'Invalid complexity')
   if (complex) need(text(plan.design) && plan.design.length<=4000 && authors.length,
     'Complex work needs a one-line design and implementation tasks. Include approach, risks and tests.')
-  // Reuse a pinned route in a fresh verification session. Cover all implementation branches.
-  if (complexity!=='small' && authors.length) {
-    const after=authors.map(t=>t.id)
-    if (!tasks.some(t=>t.type==='verify' && after.every(id=>t.after.includes(id)))) {
-      const id=['tests','verification','integration-tests'].find(id=>!tasks.some(t=>t.id===id))
-      need(id,'Supply a verify task after all implementation tasks')
-      need(tasks.length<100,'Leave room for verification or provide an integrated verifier')
-      tasks.push({id,type:'verify',goal:'Verify integrated behavior and report regressions without editing files',
-        after,agent:authors[0].agent,paths:[],contracts:[],state:'pending',runs:[]})
-    }
-  }
   need(Number.isInteger(limit)&&limit>0&&limit<=100,'Invalid concurrency limit')
-  const checks=pinnedChecks(root,sha,plan.checks)
+  const checks=pinnedChecks(root,sha,plan.checks), setup=pinnedSetup(root,sha,plan.setup)
   const routes=[...tasks.map(t=>t.agent),reviewer,...(plan.alternates??[]).map(route)]
     .map(r=>JSON.parse(JSON.stringify(r)))
   const cross=unique(routes.map(a=>a.vendor)).length>1
@@ -79,7 +68,7 @@ export function init(repo:string,plan:Fields,vendors:string[]=[],policy:{permiss
     'Reserve an independent CLI reviewer spanning vendors')
   need(unique(routes.filter(a=>a.tool==='native').map(a=>a.vendor)).length<=1,'Only one native host vendor')
   const found=discover()
-  const state:Fields={name,root,ref,complexity,design:plan.design,base:sha,limit,checks,tasks,reviewer,cross,routes,audits:[],
+  const state:Fields={name,root,ref,complexity,design:plan.design,base:sha,limit,setup,checks,tasks,reviewer,cross,routes,audits:[],
     detected:Object.keys(found),workspace:path.join(path.dirname(root),path.basename(root)+'-fleet',name)}
   function authorize(allowed:string[]=[]) {
     const detected=capabilities(found).filter(a=>a.installed && a.vendor!=='backend').map(a=>a.vendor)
@@ -96,7 +85,7 @@ export function init(repo:string,plan:Fields,vendors:string[]=[],policy:{permiss
       const last=waiting.audits.at(-1)
       if (waiting.ref && waiting.design && !waiting.designApproval && last?.plan && last.state==='fail') {
         need(complex && waiting.root===root && waiting.ref===ref && waiting.base===sha && waiting.tasks.every(t=>t.state==='pending') &&
-          isDeepStrictEqual(waiting.checks,checks) && routes.every(r=>waiting.routes.some(old=>isDeepStrictEqual(old,r))) &&
+          isDeepStrictEqual(waiting.checks,checks) && isDeepStrictEqual(waiting.setup??{},setup) && routes.every(r=>waiting.routes.some(old=>isDeepStrictEqual(old,r))) &&
           !policy.permissions && !policy.autoPublish,'Revise the design within the original branch, checks and routes')
         state.audits=waiting.audits
       } else need(waiting.leader && !waiting.ref && waiting.root===root && waiting.base===sha &&

@@ -66,6 +66,8 @@ Use Orca's [agent-facing message views](https://github.com/stablyai/orca/blob/87
 
 Keep [role instructions](skills/fleet/references/roles.md) short. State outcomes and boundaries, leave implementation choices to the agent and send repair details only on demand. For ambiguous work, restate the goal in your own words. Review against expected behavior and test counterexamples.
 
+**Developer owns implementation and self-testing. Independent review is mandatory for delivery. Dedicated verification agents are optional and task-driven.** Give a developer the code and the tests of its change in one worktree, with the project's setup and check commands. Never add a testing agent by default. Run pinned commands as the project's programs, without an agent's Fleet identity.
+
 Keep delivery checks in `src/governance` and `src/orchestration/delivery.ts`. Verify the exact commit, audit evidence and publication authorization on every Fleet publication path. A successful agent response or a UI confirmation alone cannot establish that checks passed.
 
 Prefer deleting duplicate logic and reusing existing modules before adding abstractions or dependencies. Consult [Orca](https://github.com/stablyai/orca) for interaction and runtime design and adapt useful patterns to the terminal.
