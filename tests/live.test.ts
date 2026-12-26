@@ -778,7 +778,7 @@ test('Esc and Ctrl+C interrupt the leader and leave the chat ready for the next 
   await s.see(/Working \([1-9]\d*s · esc to interrupt\)/)
   assert.deepEqual(s.cursor(),cursor)
   s.type('\x1b[D')
-  assert.doesNotMatch(await s.see('esc back · ↑↓ move'),/esc to interrupt/)
+  assert.doesNotMatch(await s.see('enter open · esc back'),/esc to interrupt/)
   s.type('\x1b')
   await s.see('esc to interrupt')
   s.type('!sleep 15\r')

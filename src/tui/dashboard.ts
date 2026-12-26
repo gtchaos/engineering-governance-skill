@@ -7,7 +7,7 @@ import {clean,prLink} from './format.ts'
 import {alive,capabilities,vendorList} from '../agents/agents.ts'
 import {authStatus,authenticate} from '../agents/auth.ts'
 import {authPicker,diagnostics,usageView,modelPicker,agentPicker} from './agent-controls.ts'
-import {directWorker} from '../orchestration/dispatch.ts'
+import {directWorker,startsOnMessage} from '../orchestration/dispatch.ts'
 import {terminalPanes} from './panes.ts'
 import {attach,attachMode,newFork} from '../orchestration/attach.ts'
 import {spawn} from 'node:child_process'
@@ -120,11 +120,11 @@ export function dashboard({dir,repo,cmd,options,startInChat,reconnect}:Dashboard
     root, tools:()=>localTools().map(t=>t.tool),
     state:()=>({dir,snapshot,tasks:data.tasks,index,chat}),
     size:()=>[chatWidth(),Math.max(1,rowCount()-1)],
-    redraw:()=>tui.requestRender(), refresh, blur:()=>side.blur(),
+    redraw:()=>tui.requestRender(), refresh, blur:()=>leaveSidebar(),
     notify:message=>{notice=clean(message)}
   })
   const enterTerminal=panes.enter
-  // Use the same target for the right-hand hint and F2. Never change the open thread on preview.
+  // Use the same target for the right-hand hint and F2. F2 only browses to it: the open thread stays open.
   const quietFooter=(talk:Conversation)=>side.focused || !!talk.asked || talk.field.isShowingAutocomplete()
   function footerTarget() {
     if (!dir) return
@@ -139,9 +139,29 @@ export function dashboard({dir,repo,cmd,options,startInChat,reconnect}:Dashboard
   // The line under the prompt starts where the prompt's text does.
   let shortcutsOpen=false, sidebarPinned:boolean|undefined, reading=false
   const sidebarMin=111
+  // Browsing Command Center previews the highlighted conversation without opening it. Its unread mark stays, and
+  // leaving without Enter returns to the thread that was open. A native pane keeps the screen while it is the open view.
+  let browsedFrom:{task:string,chat:string}|undefined
   function focusSidebar(row:Fields,pending=false) {
     panes.discover()
+    if (!side.focused && chat && !panes.active) browsedFrom={task:data.tasks[index].task,chat}
     side.focus(row,pending)
+    preview()
+  }
+  function preview() {
+    if (!browsedFrom) return
+    const origin=browsedFrom.task, at=data.tasks.findIndex(t=>t.task===side.selected)
+    index=Math.max(0,at<0?data.tasks.findIndex(t=>t.task===origin):at)
+    chat=at<0 || side.selected===origin?browsedFrom.chat:channel(data.tasks[index])
+  }
+  /** Give the keyboard back. Unless a conversation was opened from the list, the one that was open returns. */
+  function leaveSidebar() {
+    if (browsedFrom) {
+      index=Math.max(0,data.tasks.findIndex(t=>t.task===browsedFrom!.task))
+      chat=browsedFrom.chat
+      browsedFrom=undefined
+    }
+    side.blur()
   }
   function runningShells() {
     return data.tasks.flatMap(row=>{
@@ -154,7 +174,7 @@ export function dashboard({dir,repo,cmd,options,startInChat,reconnect}:Dashboard
   const showSidebar=()=>sidebarPinned??(panes.local().length>0 || data.tasks.filter(t=>t.task!=='review').length>1)
   function toggleSidebar() {
     if (stdout.columns<sidebarMin) {focusSidebar(data.tasks[index]);return}
-    side.blur()
+    leaveSidebar()
     sidebarPinned=!showSidebar()
   }
   let tokenStats:TokenUsage|undefined
@@ -189,6 +209,13 @@ export function dashboard({dir,repo,cmd,options,startInChat,reconnect}:Dashboard
   const changed=()=>chat!==channel(data.tasks[index])
   const needsLogin=()=>!!dir && data.tasks[index].failure==='login_required'
   const locked=()=>changed() || (!!dir && readOnly(data.tasks[index]) && !needsLogin())
+  // What a message to this worker will do, by the same rule that delivers it.
+  function inboxNote(row:Fields) {
+    const worker=snapshot.tasks.find(t=>t.id===row.task)
+    return worker && startsOnMessage(worker)?'Ready · a message starts it':
+      row.state==='running'?'Working · messages wait for its next checkpoint':
+      ['failed','timed_out','interrupted','no_output'].includes(row.state)?'Stopped · messages wait for a resume':''
+  }
   function mode() {
     const row=data.tasks[index]
     return !dir?'':changed()?'Target changed · Esc to reopen':
@@ -196,8 +223,8 @@ export function dashboard({dir,repo,cmd,options,startInChat,reconnect}:Dashboard
       panes.workerAddress(row)?'Interactive · Ctrl+X J reconnect':
       row.interactive?'Interactive in another terminal':
       needsLogin()?'/login '+row.tool+' to sign in':
-      row.type && row.state==='running'?'Observe':
       readOnly(row)?(row.task==='leader' && leaderBlockReason(row) || 'Read only'):
+      row.type?inboxNote(row):
       row.task!=='leader'?'':row.state==='stale'?'Interrupted · Enter message to continue':
       row.state==='blocked'?'Paused · Enter message to continue':''
   }
@@ -302,9 +329,10 @@ export function dashboard({dir,repo,cmd,options,startInChat,reconnect}:Dashboard
       renderedRow=row
     }
     talk.ask(choice())
+    talk.editor.placeholder=dir && row.type?'Message @'+row.task+'…':'Ask Fleet anything'
     syncLive(row,talk)
     const marker=unread.get(row.task)
-    if (!changed() && talk.scroll.isFollowingEnd && marker) {
+    if (!changed() && !side.focused && talk.scroll.isFollowingEnd && marker) {
       try {
         markRead(dir,row.task,marker)
         unread.delete(row.task)
@@ -351,6 +379,8 @@ export function dashboard({dir,repo,cmd,options,startInChat,reconnect}:Dashboard
     tui.setLayoutRoot(narrow?parts.side:terminal?terminalLayout:talk?.root??board.root)
     const target=focusTarget(talk)
     if (!tui.hasOverlay() && target!==tui.getFocusedComponent()) tui.setFocus(target)
+    // A list has a highlight, not a caret. The terminal still learns where the highlight is.
+    tui.setShowHardwareCursor(!side.focused)
     tui.requestRender()
   }
   function ask(label:string,fields:Omit<Prompt,'field'>) {
@@ -394,6 +424,7 @@ export function dashboard({dir,repo,cmd,options,startInChat,reconnect}:Dashboard
     snapshot=state
     index = Math.max(0,next.tasks.findIndex(r=>r.task===data.tasks[index]?.task))
     data = next
+    preview()
     if (notice.startsWith('Stale:')) notice = ''
     if (resuming && resuming.dir!==dir) resuming=undefined
     if (resuming) {
@@ -495,6 +526,7 @@ export function dashboard({dir,repo,cmd,options,startInChat,reconnect}:Dashboard
     panes.detachWorkers()
     menu=undefined
     later.clear()
+    browsedFrom=undefined
     side.reset()
     for (const talk of conversations.values()) if (talk!==draft) talk.shell.stop(true)
     conversations.clear()
@@ -748,15 +780,15 @@ export function dashboard({dir,repo,cmd,options,startInChat,reconnect}:Dashboard
     if (!dir && !draftAgent) throw Error('Choose a leader with /model · /doctor checks installed agents')
     if (!dir) return startNewRun(body,draftAgent,false,images)
     if (address && readOnly(row)) throw Error('@'+row.task+' is read only · ask the leader about this task')
-    const worker=address && snapshot.tasks.find(t=>t.id===row.task)
-    let delivery='queued'
+    // Whoever's thread is open gets the message, exactly as if it had been addressed to them by name.
+    const worker=snapshot.tasks.find(t=>t.id===row.task)
     if (row.task==='leader') chatSendLeader(dir,body,{transferId:row.transferId??null,images})
-    else if (worker) delivery=directWorker(dir,worker,body,options.timeout??900,images)
+    else if (worker) notice='@'+row.task+' · '+directWorker(dir,worker,body,options.timeout??900,images)
     else send(dir,row.task,body,{expected:row.attempt??null,multiline:true,images})
     absent=undefined
     if (address) {
       conversations.get(channel(row))?.editor.addToHistory(body)
-      notice='@'+row.task+' · '+delivery
+      if (!worker) notice='@'+row.task+' · queued'
     }
     if (target===index) thisChat().scroll.scrollToEnd()
     if (row.task==='leader') nudge()
@@ -916,7 +948,7 @@ export function dashboard({dir,repo,cmd,options,startInChat,reconnect}:Dashboard
       if (!chord && key==='ctrl+x') {chord=true;draw();return {consume:true}}
       chord=false
       if (next==='a') {
-        if (side.focused) side.blur()
+        if (side.focused) leaveSidebar()
         else {
           shortcutsOpen=false
           menu=undefined
@@ -924,7 +956,7 @@ export function dashboard({dir,repo,cmd,options,startInChat,reconnect}:Dashboard
           focusSidebar(rows[sidebarIndex(rows)])
         }
       } else if (next==='f') {
-        side.blur()
+        leaveSidebar()
         menu=undefined
         if (data.tasks[0].task==='leader') openChat(0)
         else if (panes.active.startsWith('@')) panes.blur()
@@ -942,17 +974,27 @@ export function dashboard({dir,repo,cmd,options,startInChat,reconnect}:Dashboard
     }
     if (chat && side.focused) {
       guard(()=>{
-        if (key==='t') {side.blur();leaveChat()}
-        else if (key==='ctrl+c') side.blur()
+        if (key==='t') {leaveSidebar();leaveChat()}
+        else if (key==='ctrl+c') leaveSidebar()
         else {
           const rows=sidebarRows()
           side.key(raw==='?'?'?':key??'',rows,next=>{
-            if (next<data.tasks.length) selectAgent(next)
-            else {
+            if (next<data.tasks.length) {
+              browsedFrom=undefined
+              selectAgent(next)
+            } else {
               const key=rows[next].task
+              leaveSidebar()
               enterTerminal(key.slice(1),panes.address(key))
             }
           })
+          if (side.focused) preview()
+          else leaveSidebar()
+          // Text has nowhere to go while the list has the keyboard. Say how to reach the conversation.
+          if (side.focused && raw!=='?' && !/[\x00-\x1f\x7f]/.test(raw)) {
+            const row=rows.find(t=>t.task===side.selected)
+            if (row) notice='Press Enter to open '+(row.task.startsWith('@')?'':'@')+row.task+', then type'
+          }
         }
       })()
       return {consume:true}

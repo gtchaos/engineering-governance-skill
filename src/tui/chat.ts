@@ -1,6 +1,6 @@
 import {isDeepStrictEqual} from 'node:util'
 import {Box,CombinedAutocompleteProvider,Container,Editor,fuzzyFilter,HStack,Input,Loader,Markdown,ScrollView,SelectList,Spacer,Text,TruncatedText,VStack,
-  parseKey,truncateToWidth,visibleWidth,type Component,type MarkdownTheme,type SelectItem,type TUI} from '@earendil-works/pi-tui'
+  parseKey,renderFakeCursor,truncateToWidth,visibleWidth,type Component,type MarkdownTheme,type SelectItem,type TUI} from '@earendil-works/pi-tui'
 import {LocalShell} from './shell.ts'
 import {imageMarker,readPaste} from './clipboard.ts'
 import type {DraftImage} from '../store/images.ts'
@@ -9,6 +9,8 @@ import {fleetBadge,roles,surface,subdued,selectedCommand} from './theme.ts'
 import {slashCommands} from './commands.ts'
 
 const plain=(text:string)=>text, {strong,muted,accent,warn}=roles
+// pi-tui draws a block cursor in an editor that does not have the keyboard. These are the marks around it.
+const blockCursor=renderFakeCursor('\0').split('\0')
 /** One line of a patch in the colours a terminal diff uses. */
 export const tint=(line:string)=>line.startsWith('+')?roles.ok(line):line.startsWith('-')?roles.bad(line):line.startsWith('@@')?accent(line):line
 const listTheme={selectedPrefix:accent,selectedText:accent,description:muted,scrollInfo:muted,noMatch:muted}
@@ -231,7 +233,9 @@ class Composer extends Editor {
     return hidden?super.renderBottomBorder(width,hidden):' '.repeat(width)
   }
   override render(width:number) {
-    const lines=super.render(width)
+    // A cursor says where typing goes. Without the keyboard this editor shows none, and the terminal's own cursor,
+    // which an input method follows, stays wherever the focus is.
+    const lines=this.focused?super.render(width):super.render(width).map(line=>blockCursor.reduce((text,mark)=>text.replaceAll(mark,''),line))
     const prompt=this.shellMode?warn(strong('$ ')):strong('❯ ')
     if (width>=5 && lines[1]?.startsWith('  ')) lines[1]=(this.focused?prompt:muted('› '))+lines[1].slice(2)
     // Leave pi-tui's real and simulated cursors in place. Only replace trailing padding.

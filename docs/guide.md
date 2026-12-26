@@ -63,7 +63,11 @@ If a task pauses for login, check the account in the native CLI before resuming.
 
 ## Work with agents
 
-Type `@` to see teammates and installed tools. Use **↑↓** to choose and **Enter** to open.
+Whoever's conversation is open gets what you type. At an empty prompt press **←** to browse the team in Command Center. **↑↓** previews each conversation, **Enter** opens the highlighted one with the cursor in its prompt, and **Esc** returns to the one you left. Each conversation keeps its own draft and reading position, and an unread mark stays until you open the conversation.
+
+The prompt names the recipient, such as `Message @backend…`. The line under it says what a message does: it starts a ready task, waits for a working agent's next checkpoint, or waits for a stopped agent to resume. Your message is marked **waiting** until the agent reads it. An agent that ends its turn without reading it does not pass, and resuming it delivers the message. A finished or reviewing task is read only.
+
+You can also type `@` to see teammates and installed tools. Use **↑↓** to choose and **Enter** to open.
 
 | At the Fleet prompt | Action |
 | --- | --- |

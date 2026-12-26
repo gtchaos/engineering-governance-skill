@@ -97,6 +97,15 @@ export function reserve(messages:Message[],turn:string) {
   }
 }
 
+/** Why a worker's turn cannot count as finished, if mail says so: an instruction still wants its receipt, or a message
+ *  sent to this turn while it worked was never read. Resuming delivers both. */
+export function owedMail(s:Fleet,name:string,turn:string) {
+  const open=(s.mail??[]).filter(m=>m.to===name && !m.ack)
+  if (open.some(m=>m.required)) return 'Unacknowledged instruction. Resume and reconcile before finishing.'
+  if (open.some(m=>m.kind==='message' && m.status==='queued' && m.attempt===turn))
+    return 'A message arrived that this turn never read. Resume to deliver it.'
+}
+
 export function settle(s:Fleet,run:Run) {
   // The ACP process is gone. Keep the request in history without fabricating a human answer.
   for (const t of [s.leader,...s.tasks]) {

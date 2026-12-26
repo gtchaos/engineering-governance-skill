@@ -66,6 +66,40 @@ test('claimed mandatory mail survives resume with its ID and cannot be ignored',
   r.integrate()
 })
 
+test('a message sent to a working turn is delivered even when the turn ends without reading it',async t=>{
+  const r=repo(t)
+  const started=path.join(r.tmp,'started'), sent=path.join(r.tmp,'sent')
+  // The first turn never looks at its inbox. The resumed one must be handed the message, once and as plain mail.
+  r.stub('codex',emit+[
+    "const fs=require('fs')",
+    "if(process.argv.includes('resume')){",
+    "  const m=JSON.parse(process.argv.at(-1).split('Messages: ')[1].split('\\n')[0])",
+    "  if(m.length!==1||m[0].body!=='also update the docs'||m[0].required||m[0].redelivered)process.exit(7)",
+    "  fs.writeFileSync('api','done, with docs')",
+    "} else {",
+    "  fs.writeFileSync('api','done');fs.writeFileSync("+JSON.stringify(started)+",'')",
+    "  const timer=setInterval(()=>{if(fs.existsSync("+JSON.stringify(sent)+"))clearInterval(timer)},50);setTimeout(()=>process.exit(3),15000).unref()",
+    "}"
+  ].join('\n'))
+  r.init({tasks:[task('api',codex)]})
+  r.call('claim','api')
+  const proc=spawn(process.execPath,[cli,'dispatch','api','--wait'],{cwd:r.cwd,env:r.env})
+  const done=new Promise(resolve=>proc.once('exit',resolve))
+  await until(()=>fs.existsSync(started),'the worker turn to start')
+  const msg=r.call('send','api','--message','also update the docs')
+  fs.writeFileSync(sent,'')
+  assert.notEqual(await done,0)
+  const missed=r.call('history')
+  assert.equal(missed.tasks[0].state,'failed')
+  assert.match(missed.tasks[0].runs[0].error,/never read/)
+  assert.equal(missed.mail.find((m:Record<string,unknown>)=>m.id===msg.id).status,'queued')
+  assert.match(r.fail('finish','api').message,/successful CLI attempt/)
+  r.call('resume','api')
+  const s=r.call('history')
+  assert.equal(s.tasks[0].state,'passed')
+  assert.equal(s.mail.find((m:Record<string,unknown>)=>m.id===msg.id).turn,s.tasks[0].runs[1].id)
+})
+
 test('handoff forwards queued guidance, human decision and explicit native ACK',t=>{
   const r=repo(t)
   r.stub('codex',emit+'process.exit(1)')
