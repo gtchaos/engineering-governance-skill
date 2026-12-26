@@ -873,13 +873,13 @@ test('leader-selected complex development requires an independent design review 
   const tasks=['api','ui'].map(id=>task(id,{tool:'codex'}))
   const plan={tasks,reviewer:{tool:'codex'},complexity:'complex'}
   assert.throws(()=>r.init(plan),/one-line design/)
-  assert.deepEqual(r.init({...plan,design:'Migrate API and UI together'}).tasks,['api','ui','tests'])
+  assert.deepEqual(r.init({...plan,design:'Migrate API and UI together'}).tasks,['api','ui'])
   assert.match(r.fail('dispatch','api').message,/audit --design/)
   assert.match(r.fail('dispatch','ui','--wait').message,/audit --design/)
   const peer=(session:string)=>r.stub('codex',[
     "const fs=require('fs'), prompt=process.argv.at(-1)",
     "const input=JSON.parse(fs.readFileSync(fs.readdirSync('.').find(n=>n.startsWith('.review-'))))",
-    "if(!prompt.includes('proposed design')||input.tasks.length!==3||input.design!=='Migrate API and UI together')process.exit(4)",
+    "if(!prompt.includes('proposed design')||input.tasks.length!==2||input.design!=='Migrate API and UI together')process.exit(4)",
     "const emit=e=>console.log(JSON.stringify(e))",
     "emit({type:'thread.started',thread_id:'"+session+"'})",
     "emit({type:'item.completed',item:{type:'agent_message',text:JSON.stringify({commit:input.base,coverage:'design',verdict:'pass',findings:[],simplicity:{reuse:'existing',dependencies:'none',complexity:'direct'}})}})",
@@ -891,7 +891,6 @@ test('leader-selected complex development requires an independent design review 
   assert.equal(r.call('audit','--design').state,'pass')
   assert.deepEqual(r.call('status').progress.ready,['api','ui'])
   assert.equal(r.call('claim','api').state,'claimed')
-  assert.match(r.fail('claim','tests').message,/Dependencies/)
 })
 
 test('discussion can become delegated work in the same confirmed leader session',async t=>{
@@ -918,8 +917,8 @@ test('discussion can become delegated work in the same confirmed leader session'
   const s=state(r)
   assert.equal(s.leader.runs[1].session,sid)
   assert.equal(s.tasks[0].runs.length,1)
-  assert.equal(s.tasks[1].type,'verify')
-  assert.equal(s.tasks[1].runs.length,0)
+  // The team is the one the leader planned. Fleet adds no tester of its own.
+  assert.deepEqual(s.tasks.map((t:{id:string})=>t.id),['api'])
 })
 
 test('a blank /new isolates leader and same-name worker sessions and clears the publication grant',

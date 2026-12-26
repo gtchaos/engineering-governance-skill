@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Stop adding a verification task to every standard or complex plan. A developer owns its change and its tests in one worktree. A leader adds a `verify` task when the work needs dedicated testing. Independent review and the pinned checks on the final commit stay required.
+- Run pinned checks as the project's own programs, without the Run's agent identity. A project whose tests run Fleet used to see the reviewer's role and fail with `Worker cannot coordinate`.
+- Pin `setup` commands in a plan or in `.coding-fleet.json` to prepare a fresh checkout, such as installing dependencies. Fleet runs them before the pinned checks and shows them to each developer with the checks. An older Fleet rejects a policy file that has `setup`.
+- Use a verification task's results in the audit when the same checks passed on the same commit, and do not run them twice.
+- Remove the audit's checkout when its code is unchanged, including ignored files such as installed dependencies. A checkout with ignored files used to stay on disk.
 - Preview each conversation while browsing Command Center with **↑↓**. **Enter** opens the highlighted one and **Esc** returns to the one that was open, with its draft. Unread marks stay until a conversation is opened.
 - Show no cursor in the prompt while Command Center has the keyboard, and keep the terminal's cursor on the highlight so an input method's candidates appear there. An unfocused prompt used to show a block cursor.
 - Name the recipient in a worker's prompt, such as `Message @backend…`, and say under it what a message will do. A message typed in a worker's conversation now behaves like one addressed with `@`, including starting a ready task and reporting delivery.

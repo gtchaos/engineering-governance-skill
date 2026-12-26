@@ -230,7 +230,7 @@ export interface Message {
   // publication_allowed
   grant?:Fields
 }
-/** Work done in a checkout of its own, which is removed afterwards unless something was left in it. */
+/** Work done in a checkout of its own, which is removed afterwards unless the code in it was changed. */
 export interface Isolated {
   worktree?:string
   cleaned?:boolean
@@ -240,7 +240,11 @@ export interface CheckRecord extends Supervision, Isolated {
   id:string
   commit:string
   state?:'running'|'pass'|'fail'|'superseded'|'review_required'
+  /** What prepared the checkout before the checks ran. */
+  setup?:Fields[]
   checks:Fields[]
+  /** The verification whose results stand for this commit, when the same checks already passed on it. */
+  checksFrom?:string
   /** The attempt whose result a verification covers. */
   attempt?:string
   error?:string
@@ -267,6 +271,7 @@ export interface Fleet extends Fields {
   tasks:Task[]
   routes:Route[]
   reviewer:Route
+  setup?:Checks
   checks:Checks
   audits:Audit[]
   mail:Message[]

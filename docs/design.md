@@ -51,7 +51,9 @@ External programs can bypass this lock. Before resuming, Fleet checks known CLI 
 
 Imagine the reviewer approved commit **A**. A worker then changes the retry logic, creating **B**. The tests and review covered **A**. The last edit still needs checking.
 
-Fleet [checks the integrated commit](../src/governance/audit.ts) against the project's required commands and independent review. Protected changes also require an approval record. A change in a retained worker checkout or a task file on the checked-out integration branch invalidates the audit at the gate. Before [publishing](../src/orchestration/delivery.ts), Fleet verifies that the evidence still matches the commit and that publication is authorized. See [how to open a draft PR](guide.md#open-a-pull-request).
+A developer writes the change and its tests in one worktree and runs them there. That finds problems early, and it is the developer's own account of its work. Fleet does not take it as evidence. A dedicated verification task is optional and the leader adds one when the work needs it.
+
+Fleet [checks the integrated commit](../src/governance/audit.ts) against the project's required commands and independent review. The commands run in a checkout Fleet creates for that commit, after any setup the project pins, such as installing dependencies. They run as the project's own programs, without the identity Fleet gives an agent, so a project that itself runs Fleet is not mistaken for a participant. When a verification task already passed the same commands on the same commit, the audit uses that result. Protected changes also require an approval record. A change in a retained worker checkout or a task file on the checked-out integration branch invalidates the audit at the gate. Before [publishing](../src/orchestration/delivery.ts), Fleet verifies that the evidence still matches the commit and that publication is authorized. See [how to open a draft PR](guide.md#open-a-pull-request).
 
 ## What does Fleet trust?
 
