@@ -10,10 +10,13 @@ import {background,send} from './leader.ts'
 import {failedDispatch,post} from './protocol.ts'
 import {available,ready,launch,reserveWorktree} from './workers.ts'
 
-/** An explicit @task can start ready work, but must never retry a stopped run
+/** Whether a person's message starts this task. Otherwise it waits in the task's inbox. */
+export const startsOnMessage=(t:Task)=>t.agent.tool!=='native' && ['claimed','pending','dispatch_failed'].includes(t.state)
+
+/** A person's message to a worker can start ready work, but must never retry a stopped run
  * or create a parallel session. Active workers consume mail at checkpoints. */
 export function directWorker(dir:string,expected:Task,body:string,timeout:number,images?:DraftImage[]) {
-  if (expected.agent.tool!=='native' && ['claimed','pending','dispatch_failed'].includes(expected.state)) {
+  if (startsOnMessage(expected)) {
     dispatch(dir,expected.id,timeout,false,false,{body,expected,images})
     return 'dispatching'
   }

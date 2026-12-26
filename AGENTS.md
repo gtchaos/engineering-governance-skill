@@ -31,7 +31,7 @@ Reuse pi-tui for editing, selection, layout, cell widths, scrolling and search. 
 
 Open a blank, full-width chat on bare interactive `fleet` startup. Create a Run only after the first message. Restore prior work explicitly through `/resume` or `fleet --resume ID` and keep existing background tasks running. Use `--run` and `-f` for scoped subcommands only. Keep `fleet resume leader` separate from reopening a conversation. Show Command Center for teams on wide terminals and open it on demand on narrow terminals. Match Codex CLI's keyboard help for shared actions and keep Fleet-specific operations discoverable through slash commands. At an empty Fleet prompt, ← directly opens and focuses Command Center on the current participant. Keep /agents for the searchable picker and Alt+←/→ for switching participants. Preserve cursor movement when editing. Keep Tab completion ahead of queueing a follow-up. Test the bindings in a terminal with a draft and with an empty prompt.
 
-Show shortcut hints only when the action applies to the current focus and input. Keep the fresh chat quiet and the editor position stable as hints change. Share the eligibility check between the hint and its key handler. Give pending decisions priority over activity and preserve drafts when previewing either. Leave native terminal keys to the embedded CLI.
+Show shortcut hints only when the action applies to the current focus and input. Keep the fresh chat quiet and the editor position stable as hints change. Share the eligibility check between the hint and its key handler. Give pending decisions priority over activity and preserve drafts when previewing either. Browsing Command Center previews the highlighted conversation without opening it. Keep its unread marker, return to the open thread on Esc and show a caret only where typing goes. Leave native terminal keys to the embedded CLI.
 
 ## Native agent workspace
 
@@ -60,7 +60,7 @@ Use Orca's [agent-facing message views](https://github.com/stablyai/orca/blob/87
 
 - Keep delivery policy and agent-facing fields in [protocol.ts](src/orchestration/protocol.ts). Keep history inspectable. Give agents only the fields needed for the event. Preserve native brief IDs and their explicit acknowledgment flow.
 - Derive identity, routing, receipt actions and outcomes from runtime state. Keep sender content separate. A message cannot authorize publication or satisfy a delivery gate.
-- Use passive notes for progress, messages for instructions, correlated questions and replies for answers, and gates for human decisions. Preserve identity on retries. Test duplicates, interrupted turns, stale attempts and re-delivery before changing these semantics.
+- Use passive notes for progress, messages for instructions, correlated questions and replies for answers, and gates for human decisions. Preserve identity on retries. A worker's turn cannot pass while a message addressed to it is unread. Test duplicates, interrupted turns, stale attempts and re-delivery before changing these semantics.
 
 ## Engineering safeguards
 

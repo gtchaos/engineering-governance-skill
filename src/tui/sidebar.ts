@@ -1,4 +1,4 @@
-import {sliceByColumn,visibleWidth} from '@earendil-works/pi-tui'
+import {CURSOR_MARKER,sliceByColumn,visibleWidth} from '@earendil-works/pi-tui'
 import type {Fields} from '../types.ts'
 import {clean} from './format.ts'
 import {mark,nextLabel,working} from './words.ts'
@@ -54,6 +54,8 @@ export class Sidebar {
     return entries
   }
   reset() {this.blur();this.first=0;this.expanded.clear()}
+  /** The participant under the highlight. A group's "show more" row is nobody. */
+  get selected() {return this.cursor}
   focus(row:Fields,pending=false) {
     this.focused=true
     this.cursor=row.task
@@ -128,7 +130,8 @@ export class Sidebar {
           const dot=statusMark(mark(t.state,!!t.attention,unread.has(t.task)),selected && focused)
           const name=clip(this.byAgent && t.goal?t.goal:t.task,width-4)
           const prefix=(selected?'› ':'  ')+dot+' '
-          return selected?shade(prefix+name):prefix+identityTitle(run,t.task,name)
+          // The terminal's cursor is hidden here but still placed on the highlight, where an input method looks for it.
+          return selected?(focused?CURSOR_MARKER:'')+shade(prefix+name):prefix+identityTitle(run,t.task,name)
         })
         if (room>=3) body.push(()=>{
           const busy=t.state==='running' && (t!==rows[current] || focused)?activity(t.task):undefined
@@ -158,7 +161,7 @@ export class Sidebar {
       }
       lines.push(...body.slice(this.first,this.first+room).map(draw=>draw()))
     }
-    const footer=this.help?strong('?')+' close':focused?strong('?')+muted(' help · ')+strong('esc')+muted(' back · ')+strong('↑↓')+muted(' move'):strong('^X A')+muted(' focus Command Center')
+    const footer=this.help?strong('?')+' close':focused?strong('enter')+muted(' open · ')+strong('esc')+muted(' back · ')+strong('?')+muted(' help'):strong('^X A')+muted(' focus Command Center')
     return Array.from({length:height},(_,i)=>{
       const line=i===height-1?footer:lines[i]??''
       return pad(line)+muted(' │ ')

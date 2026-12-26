@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Preview each conversation while browsing Command Center with **↑↓**. **Enter** opens the highlighted one and **Esc** returns to the one that was open, with its draft. Unread marks stay until a conversation is opened.
+- Show no cursor in the prompt while Command Center has the keyboard, and keep the terminal's cursor on the highlight so an input method's candidates appear there. An unfocused prompt used to show a block cursor.
+- Name the recipient in a worker's prompt, such as `Message @backend…`, and say under it what a message will do. A message typed in a worker's conversation now behaves like one addressed with `@`, including starting a ready task and reporting delivery.
+- Keep a worker's turn from passing when a message sent to it while it worked was never read. Resuming the worker delivers it. Such a message used to stay waiting forever.
 - Show each agent's CLI version in `fleet doctor` and `/doctor`, with how far a real CLI was checked: a session, the protocol's opening exchange or stand-in tests only. Doctor suggests a small task first when the installed CLI differs from the checked one.
 - Name the agents the installer linked the Fleet skill for. Install with `FLEET_SKILLS=skip` to decline, or use `fleet skills remove` and `fleet skills link`. The choice holds across updates.
 - Cover the live session in the optional smoke test and print the version to record.

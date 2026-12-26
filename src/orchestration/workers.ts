@@ -10,7 +10,7 @@ import {runChecks} from '../governance/audit.ts'
 import {git,gitResult,commit,ancestor,need,text,snapshot,claimed,safeWorkspace,historyProtected,integrate} from '../governance/git.ts'
 import {needsDesign,independent,runLimit,strikes,turnLimit,idleTurns,slots,blockers} from '../store/rules.ts'
 import {task,edit,read} from '../store/store.ts'
-import {agentMessages,report as tidy,post,reserve,settle,failedDispatch,transferMail,guidance,confirm,permission} from './protocol.ts'
+import {agentMessages,report as tidy,post,reserve,settle,owedMail,failedDispatch,transferMail,guidance,confirm,permission} from './protocol.ts'
 import {attached,alive,exited,supervised,identified,originalHost,recovery,invocation,execute,observe,route} from '../agents/agents.ts'
 
 export function ready(s:Fleet,name:string) {
@@ -120,9 +120,10 @@ function collect(t:Task,run:Run,state:Phase,s:Fleet) {
     } else if (run.verifyOnly && tree!==run.before) state='modified'
     else if (state==='passed' && (!report.changed_paths.length || (!run.verifyOnly && tree===run.before))) state='no_output'
   } catch(e) {if (!(e instanceof Error)) throw e;state=run.verifyOnly?'modified':'inspection_required';run.error=e.message}
-  if (state==='passed' && s.mail?.some(m=>m.to===t.id && m.required && !m.ack)) {
+  const owed=state==='passed'?owedMail(s,t.id,run.id):undefined
+  if (owed) {
     state='failed'
-    run.error='Unacknowledged instruction. Resume and reconcile before finishing.'
+    run.error=owed
   }
   t.state=run.state=state
   const policy=recovery(run,t.userStopped)
